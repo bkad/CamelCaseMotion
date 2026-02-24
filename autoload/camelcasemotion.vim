@@ -90,8 +90,8 @@ function! s:Move(direction, count, mode)
       let l:direction = (a:direction == 'w' ? '' : a:direction)
       if a:mode == 'o' && a:direction == 'w' && v:operator ==# 'd'
         let l:is_last_delete = (l:i == a:count - 1)
-        let l:next_match_lnum = search(s:forward_to_next, 'Wn' . l:direction) " check if w will cross a new line
-        if l:is_last_delete && l:next_match_lnum > line('.')
+        let l:next_match_lnum = search(s:forward_to_next, 'Wn' . l:direction) " check if w will cross a new line or hit EOF
+        if l:is_last_delete && (l:next_match_lnum == 0 || l:next_match_lnum > line('.'))
           " To prevent 'dw' from crossing a new line,
           " cancel pending 'dw' before motion and execute 'd$'.
           call feedkeys("\<Esc>d$", 'n')
