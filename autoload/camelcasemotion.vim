@@ -56,6 +56,16 @@ function! s:Move(direction, count, mode)
     if a:direction == 'e' || a:direction == 'ge'
       " "Forward to end" motion.
       let l:direction = (a:direction == 'e' ? a:direction : 'be')
+      if a:mode == 'o' && a:direction == 'e' && v:operator ==# 'd'
+        let l:is_last_delete = (l:i == a:count - 1)
+        let l:next_match_lnum = search(s:forward_to_next, 'Wn')
+        if l:is_last_delete && l:next_match_lnum == 0
+          " To prevent EOF 'de' from leaving the final character,
+          " cancel pending 'de' before motion and execute 'd$'.
+          call feedkeys("\<Esc>d$", 'n')
+          return
+        endif
+      endif
       call search(s:forward_to_end, 'W' . l:direction)
       " Note: word must be defined as '\k\>'; '\>' on its own somehow
       " dominates over the previous branch. Plus, \k must exclude the
