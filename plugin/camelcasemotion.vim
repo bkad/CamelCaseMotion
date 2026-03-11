@@ -150,13 +150,19 @@ endif
 " We do not provide the fourth "backward to end" motion (,E), because it is
 " seldomly used.
 
-for s:mode in ['n', 'o', 'v']
+for s:mode in ['n', 'v']
   for s:motion in ['w', 'b', 'e', 'ge']
     let s:targetMapping = '<Plug>CamelCaseMotion_' . s:motion
     execute s:mode . 'noremap <silent> ' . s:targetMapping .
           \ ' :<C-U>call camelcasemotion#Motion(''' . s:motion . ''',v:count1,''' . s:mode . ''')<CR>'
   endfor
 endfor
+for s:motion in ['b', 'e', 'ge']
+  let s:targetMapping = '<Plug>CamelCaseMotion_' . s:motion
+  execute 'onoremap <silent> ' . s:targetMapping .
+        \ ' :<C-U>call camelcasemotion#Motion(''' . s:motion . ''',v:count1,''o'')<CR>'
+endfor
+onoremap <silent> <Plug>CamelCaseMotion_w :<C-U>call camelcasemotion#OperatorPendingW(v:count1)<CR>
 
 " To create a text motion, a mapping for operator-pending mode needs to be
 " defined. This mapping should move the cursor according to the implemented

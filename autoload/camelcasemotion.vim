@@ -32,6 +32,8 @@ let s:forward_to_next_list = []
 call add(s:forward_to_next_list, '<\D')                            " word
 call add(s:forward_to_next_list, '^$')                             " empty line
 call add(s:forward_to_next_list, '%(^|\s)+\zs\k@!\S')              " non-keyword after whitespaces
+call add(s:forward_to_next_list, '>\zs\k@!\S')                     " punctuation right after a word  10/22/2025 Strike-F8
+call add(s:forward_to_next_list, '\k@!\S\ze<')                     " punctuation right before a word 10/22/2025 Strike-F8
 call add(s:forward_to_next_list, '><')                             " non-whitespace after word
 call add(s:forward_to_next_list, '[\{\}\[\]\(\)\<\>\&"'."'".']')   " brackets, parens, braces, quotes
 call add(s:forward_to_next_list, '\d+')                            " number
@@ -54,6 +56,16 @@ function! s:Move(direction, count, mode)
     if a:direction == 'e' || a:direction == 'ge'
       " "Forward to end" motion.
       let l:direction = (a:direction == 'e' ? a:direction : 'be')
+      if a:mode == 'o' && a:direction == 'e' && v:operator ==# 'd'
+        let l:is_last_delete = (l:i == a:count - 1)
+        let l:next_match_lnum = search(s:forward_to_next, 'Wn')
+        if l:is_last_delete && l:next_match_lnum == 0
+          " To prevent EOF 'de' from leaving the final character,
+          " cancel pending 'de' before motion and execute 'd$'.
+          call feedkeys("\<Esc>d$", 'n')
+          return
+        endif
+      endif
       call search(s:forward_to_end, 'W' . l:direction)
       " Note: word must be defined as '\k\>'; '\>' on its own somehow
       " dominates over the previous branch. Plus, \k must exclude the
@@ -86,7 +98,6 @@ function! s:Move(direction, count, mode)
       " motion.
 
       let l:direction = (a:direction == 'w' ? '' : a:direction)
-
       call search(s:forward_to_next, 'W' . l:direction)
       " Note: word must be defined as '\<\D' to avoid that a word like
       " 1234Test is moved over as [1][2]34[T]est instead of [1]234[T]est
@@ -99,6 +110,37 @@ function! s:Move(direction, count, mode)
     endif
     let l:i = l:i + 1
   endwhile
+endfunction
+
+function! camelcasemotion#OperatorPendingW(count)
+  if v:operator !~# '^[dcy]$'
+    call camelcasemotion#Motion('w', a:count, 'o')
+    return
+  endif
+
+  let l:view = winsaveview()
+  let l:i = 0
+  let l:crosses_newline = 0
+  while l:i < a:count
+    let l:next_match_lnum = search(s:forward_to_next, 'Wn')
+    if l:i == a:count - 1 && (l:next_match_lnum == 0 || l:next_match_lnum > line('.'))
+      let l:crosses_newline = 1
+      break
+    endif
+    call search(s:forward_to_next, 'W')
+    let l:i = l:i + 1
+  endwhile
+  call winrestview(l:view)
+
+  if l:crosses_newline
+    normal! v$
+    if &selection != 'exclusive'
+      normal! h
+    endif
+    return
+  endif
+
+  call camelcasemotion#Motion('w', a:count, 'o')
 endfunction
 
 function! camelcasemotion#Motion(direction, count, mode)
